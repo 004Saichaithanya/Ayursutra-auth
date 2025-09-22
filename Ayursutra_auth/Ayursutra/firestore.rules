@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can only read and write their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Prevent writing sensitive fields that should not be user-modifiable
+      allow write: if request.auth != null 
+                   && request.auth.uid == userId
+                   && !('password' in resource.data)
+                   && !('uid' in request.resource.data)
+                   && !('createdAt' in request.resource.data);
+    }
+    
+    // Appointments collection - users can only access their own appointments
+    match /appointments/{appointmentId} {
+      allow read, write: if request.auth != null 
+                         && (request.auth.uid == resource.data.patientId 
+                             || request.auth.uid == resource.data.practitionerId);
+    }
+    
+    // Sessions collection - users can only access their own sessions
+    match /sessions/{sessionId} {
+      allow read, write: if request.auth != null 
+                         && (request.auth.uid == resource.data.patientId 
+                             || request.auth.uid == resource.data.practitionerId);
+    }
+    
+    // Deny all other requests
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
